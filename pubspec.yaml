@@ -30,11 +30,14 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  http: ^1.2.0
   record: ^5.0.4
   permission_handler: ^11.3.0
-
-  # The following adds the Cupertino Icons font to your application.
-  # Use with the CupertinoIcons class for iOS style icons.
+  socket_io_client: ^2.0.3
+  image_picker: ^1.1.0
+  shared_preferences: ^2.2.3
+  provider: ^6.1.1
+  path_provider: ^2.1.0     # 👈 THÊM DÒNG NÀY, cùng cấp với http, record...
   cupertino_icons: ^1.0.8
 
 dev_dependencies:
@@ -143,3 +146,4 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+#thêm

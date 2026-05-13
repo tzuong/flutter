@@ -1,45 +1,169 @@
 import 'package:flutter/material.dart';
+import '../../services/api_service.dart';
 
-class NotificationsPage extends StatelessWidget {
+class NotificationsPage extends StatefulWidget {
   const NotificationsPage({super.key});
+
+  @override
+  State<NotificationsPage> createState() => _NotificationsPageState();
+}
+
+class _NotificationsPageState extends State<NotificationsPage> {
+  List<Map<String, dynamic>> notifications = [];
+  bool isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    loadNotifications();
+  }
+
+  Future<void> loadNotifications() async {
+    try {
+      final data = await ApiService.get('/notifications');
+
+      setState(() {
+        notifications = List<Map<String, dynamic>>.from(data);
+        isLoading = false;
+      });
+    } catch (e) {
+      print('Lỗi tải thông báo: $e');
+
+      setState(() {
+        isLoading = false;
+      });
+    }
+  }
+
+  Future<void> leaveReview(
+    String guideId,
+    String tripId,
+  ) async {
+    try {
+      await ApiService.post('/notifications/review', {
+        'guideId': guideId,
+        'tripId': tripId,
+        'rating': 5,
+        'comment': 'Great trip!',
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Cảm ơn bạn đã đánh giá!'),
+        ),
+      );
+    } catch (e) {
+      print('Lỗi gửi review: $e');
+    }
+  }
+
+  String _formatDate(String? isoString) {
+    if (isoString == null) return '';
+
+    try {
+      final date = DateTime.parse(isoString);
+      return '${date.day}/${date.month}/${date.year}';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  String _getAvatar(String type) {
+    switch (type) {
+      case 'trip_accepted':
+        return 'assets/images/avatars/tuan.png';
+
+      case 'offer':
+        return 'assets/images/avatars/emmy.png';
+
+      default:
+        return 'assets/images/logo.png';
+    }
+  }
+
+  Color _getIconColor(String type) {
+    switch (type) {
+      case 'trip_accepted':
+        return const Color.fromARGB(255, 78, 180, 81);
+
+      case 'offer':
+        return const Color.fromARGB(255, 255, 208, 0);
+
+      default:
+        return const Color.fromARGB(255, 22, 135, 255);
+    }
+  }
+
+  IconData _getIcon(String type) {
+    switch (type) {
+      case 'trip_accepted':
+        return Icons.location_on_outlined;
+
+      case 'offer':
+        return Icons.description_outlined;
+
+      default:
+        return Icons.notifications;
+    }
+  }
+
+  List<Widget> _buildNotificationItems() {
+    List<Widget> items = [];
+
+    for (int i = 0; i < notifications.length; i++) {
+      final notif = notifications[i];
+
+      if (notif['type'] == 'review_request') {
+        items.add(
+          _NotificationItemWithButton(
+            text: notif['body'] ?? '',
+            date: _formatDate(notif['createdAt']),
+            onPressed: () {
+              leaveReview(
+                notif['guideId'] ?? '',
+                notif['tripId'] ?? '',
+              );
+            },
+          ),
+        );
+      } else {
+        items.add(
+          _NotificationItem(
+            avatar: _getAvatar(notif['type'] ?? ''),
+            text: notif['body'] ?? '',
+            date: _formatDate(notif['createdAt']),
+            iconColor: _getIconColor(notif['type'] ?? ''),
+            icon: _getIcon(notif['type'] ?? ''),
+            isBold: !(notif['read'] ?? false),
+          ),
+        );
+      }
+
+      if (i != notifications.length - 1) {
+        items.add(const Divider());
+      }
+    }
+
+    return items;
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Color.fromARGB(255, 251, 251, 251),
+      backgroundColor: const Color.fromARGB(255, 251, 251, 251),
       body: Column(
         children: [
           const _Header(),
+
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: const [
-                _NotificationItem(
-                  avatar: 'assets/images/avatars/tuan.png',
-                  text:
-                      'Tuan Tran accepted your request for the trip in Danang, Vietnam on Jan 20, 2020',
-                  date: 'Jan 16',
-                  iconColor: Color.fromARGB(255, 78, 180, 81),
-                  icon: Icons.location_on_outlined,
-                  
-                ),
-                Divider(),
-
-                _NotificationItem(
-                  avatar: 'assets/images/avatars/emmy.png',
-                  text:
-                      'Emmy sent you an offer for the trip in Ho Chi Minh, Vietnam on Feb 12, 2020',
-                      
-                  date: 'Jan 16',
-                  iconColor: Color.fromARGB(255, 255, 208, 0),
-                  icon: Icons.description_outlined,
-                  isBold: true,
-                ),
-                Divider(),
-
-                _NotificationItemWithButton(),
-              ],
-            ),
+            child: isLoading
+                ? const Center(
+                    child: CircularProgressIndicator(),
+                  )
+                : ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: _buildNotificationItems(),
+                  ),
           ),
         ],
       ),
@@ -88,7 +212,11 @@ class _Header extends StatelessWidget {
               color: Colors.white.withOpacity(0.3),
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.search, color: Colors.white, size: 20),
+            child: const Icon(
+              Icons.search,
+              color: Colors.white,
+              size: 20,
+            ),
           ),
         ),
       ],
@@ -106,7 +234,7 @@ class _NotificationItem extends StatelessWidget {
   final String date;
   final Color iconColor;
   final IconData icon;
-  final bool isBold; // 👈 thêm dòng này
+  final bool isBold;
 
   const _NotificationItem({
     required this.avatar,
@@ -114,7 +242,7 @@ class _NotificationItem extends StatelessWidget {
     required this.date,
     required this.iconColor,
     required this.icon,
-    this.isBold = false, // 👈 mặc định false
+    this.isBold = false,
   });
 
   @override
@@ -138,7 +266,11 @@ class _NotificationItem extends StatelessWidget {
                   color: iconColor,
                   shape: BoxShape.circle,
                 ),
-                child: Icon(icon, size: 12, color: Colors.white),
+                child: Icon(
+                  icon,
+                  size: 12,
+                  color: Colors.white,
+                ),
               ),
             ),
           ],
@@ -154,12 +286,13 @@ class _NotificationItem extends StatelessWidget {
                 text,
                 style: TextStyle(
                   fontSize: 13,
-                  fontWeight: isBold
-                      ? FontWeight.w600
-                      : FontWeight.normal, // 👈 chỗ quan trọng
+                  fontWeight:
+                      isBold ? FontWeight.w600 : FontWeight.normal,
                 ),
               ),
+
               const SizedBox(height: 4),
+
               Text(
                 date,
                 style: const TextStyle(
@@ -175,13 +308,20 @@ class _NotificationItem extends StatelessWidget {
   }
 }
 
-
 //////////////////////////////////////////////////
 // ITEM CUỐI + BUTTON
 //////////////////////////////////////////////////
 
 class _NotificationItemWithButton extends StatelessWidget {
-  const _NotificationItemWithButton();
+  final String text;
+  final String date;
+  final VoidCallback onPressed;
+
+  const _NotificationItemWithButton({
+    required this.text,
+    required this.date,
+    required this.onPressed,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -207,7 +347,11 @@ class _NotificationItemWithButton extends StatelessWidget {
                       color: Color.fromARGB(255, 22, 135, 255),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(Icons.edit_outlined, size: 12, color: Colors.white),
+                    child: const Icon(
+                      Icons.edit_outlined,
+                      size: 12,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
               ],
@@ -218,19 +362,23 @@ class _NotificationItemWithButton extends StatelessWidget {
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
+                children: [
                   Text(
-                    'Thanks! Your trip in Danang, Vietnam on Jan 20, 2020 has been finished. Please leave a review for the guide Tuan Tran.',
-                    style: TextStyle(
+                    text,
+                    style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                     ),
-                    
                   ),
-                  SizedBox(height: 4),
+
+                  const SizedBox(height: 4),
+
                   Text(
-                    'Jan 24',
-                    style: TextStyle(fontSize: 12, color: Colors.grey),
+                    date,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Colors.grey,
+                    ),
                   ),
                 ],
               ),
@@ -240,7 +388,6 @@ class _NotificationItemWithButton extends StatelessWidget {
 
         const SizedBox(height: 10),
 
-        // BUTTON
         Align(
           alignment: Alignment.centerLeft,
           child: ElevatedButton(
@@ -250,7 +397,7 @@ class _NotificationItemWithButton extends StatelessWidget {
                 borderRadius: BorderRadius.circular(6),
               ),
             ),
-            onPressed: () {},
+            onPressed: onPressed,
             child: const Text(
               'Leave Review',
               style: TextStyle(color: Colors.white),
